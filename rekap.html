@@ -77,7 +77,7 @@
         <thead class="table-light">
           <tr>
             <th>Tanggal</th>
-            <th>Waktu</th>
+            <th>Jam</th>
             <th>NISN</th>
             <th>Nama Siswa</th>
             <th>Kelas</th>
@@ -161,7 +161,7 @@
       tbody.innerHTML += `
         <tr>
           <td>${getVal(row, "tanggal") || "-"}</td>
-          <td class="text-muted">${getVal(row, "waktu") || "-"}</td>
+          <td class="text-muted">${getVal(row, "jam") || getVal(row, "waktu") || "-"}</td>
           <td class="text-muted">${getVal(row, "nisn") || getVal(row, "nis") || "-"}</td>
           <td class="fw-semibold">${getVal(row, "nama") || "-"}</td>
           <td><span class="badge bg-light text-dark border">${getVal(row, "kelas") || "-"}</span></td>
@@ -177,10 +177,10 @@
 
   document.getElementById("btnExport").addEventListener("click", () => {
     if (filteredData.length === 0) return alert("Tidak ada data untuk diunduh.");
-    let csv = "Tanggal,Waktu,NISN,Nama,Kelas,Status\n";
-    filteredData.forEach(r => {
-      csv += `"${getVal(r, "tanggal")}","${getVal(r, "waktu")}","${getVal(r, "nisn") || getVal(r, "nis")}","${getVal(r, "nama")}","${getVal(r, "kelas")}","${getVal(r, "status")}"\n`;
-    });
+    let csv = "Tanggal,Jam,NISN,Nama,Kelas,Status\n";
+filteredData.forEach(r => {
+  csv += `"${getVal(r, "tanggal")}","${getVal(r, "jam") || getVal(r, "waktu")}","${getVal(r, "nisn") || getVal(r, "nis")}","${getVal(r, "nama")}","${getVal(r, "kelas")}","${getVal(r, "status")}"\n`;
+});
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
