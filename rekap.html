@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Rekap Presensi Digital</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f4f7fe; color: #2b3674; }
+    .header-banner { background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%); color: white; border-radius: 0 0 24px 24px; padding: 2rem 1rem 4rem 1rem; }
+    .stat-card { border: none; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); transition: transform 0.2s; }
+    .stat-card:hover { transform: translateY(-3px); }
+    .main-box { background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); padding: 1.5rem; margin-top: -2.5rem; }
+    .badge-hadir { background-color: #e6f9f0; color: #05cd99; font-weight: 600; }
+    .badge-sakit { background-color: #fff8e6; color: #ffb547; font-weight: 600; }
+    .badge-izin { background-color: #eef2ff; color: #4318ff; font-weight: 600; }
+    .badge-alpa { background-color: #ffecec; color: #ee5d50; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<div class="header-banner text-center">
+  <h2 class="fw-bold mb-1">Dashboard Rekap Presensi</h2>
+  <p class="opacity-75 mb-0">Laporan Kehadiran Siswa Real-Time</p>
+</div>
+
+<div class="container pb-5">
+  <div class="main-box mb-4">
+    <!-- Filter Bar -->
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">Pilih Kelas</label>
+        <select id="filterKelas" class="form-select rounded-3">
+          <option value="ALL">Semua Kelas</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">Tanggal</label>
+        <input type="date" id="filterTanggal" class="form-control rounded-3">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">Cari Nama / NIS</label>
+        <input type="text" id="filterCari" class="form-control rounded-3" placeholder="Ketik nama siswa...">
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button id="btnReset" class="btn btn-light border w-50 rounded-3 fw-semibold">Reset</button>
+        <button id="btnExport" class="btn btn-success w-50 rounded-3 fw-semibold">Excel/CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kartu Ringkasan -->
+  <div class="row g-3 mb-4 text-center">
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">HADIR</span>
+        <h2 class="fw-bold text-success mb-0 mt-1" id="countHadir">0</h2>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">SAKIT</span>
+        <h2 class="fw-bold text-warning mb-0 mt-1" id="countSakit">0</h2>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">IZIN</span>
+        <h2 class="fw-bold text-primary mb-0 mt-1" id="countIzin">0</h2>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">ALPA</span>
+        <h2 class="fw-bold text-danger mb-0 mt-1" id="countAlpa">0</h2>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabel Rekap -->
+  <div class="card stat-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Tanggal</th>
+            <th>NIS</th>
+            <th>Nama Siswa</th>
+            <th>Kelas</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tabelBody">
+          <tr><td colspan="5" class="text-center py-4 text-muted">Sedang mengambil data dari Google Sheets...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  // TEMPEL LINK DARI APPS SCRIPT DI ANTARA TANDA KUTIP DI BAWAH INI:
+  const API_URL = "https://script.google.com/macros/s/AKfycbwDs7MnfpUmffNM6ERBnewIj85GBmyKxy6U15hcNsOXPcH1AyxctujMiQZBe862QDrqVg/exec";
+
+  let rawData = [];
+  let filteredData = [];
+
+  async function loadData() {
+    try {
+      const response = await fetch(API_URL);
+      rawData = await response.json();
+      populateKelas();
+      renderData();
+    } catch (e) {
+      document.getElementById("tabelBody").innerHTML = 
+        `<tr><td colspan="5" class="text-center py-4 text-danger">Gagal memuat data. Pastikan link Apps Script benar & akses diset ke 'Anyone'.</td></tr>`;
+    }
+  }
+
+  function populateKelas() {
+    const kelasList = [...new Set(rawData.map(item => item.Kelas))].filter(Boolean).sort();
+    const select = document.getElementById("filterKelas");
+    kelasList.forEach(k => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = k;
+      select.appendChild(opt);
+    });
+  }
+
+  function renderData() {
+    const kelas = document.getElementById("filterKelas").value;
+    const tanggal = document.getElementById("filterTanggal").value;
+    const cari = document.getElementById("filterCari").value.toLowerCase();
+
+    filteredData = rawData.filter(item => {
+      const matchKelas = kelas === "ALL" || String(item.Kelas) === kelas;
+      const matchTanggal = !tanggal || String(item.Tanggal) === tanggal;
+      const matchCari = !cari || 
+        String(item.Nama || "").toLowerCase().includes(cari) || 
+        String(item.NIS || "").toLowerCase().includes(cari);
+      return matchKelas && matchTanggal && matchCari;
+    });
+
+    let hadir = 0, sakit = 0, izin = 0, alpa = 0;
+    const tbody = document.getElementById("tabelBody");
+    tbody.innerHTML = "";
+
+    if (filteredData.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada data presensi yang cocok.</td></tr>`;
+    }
+
+    filteredData.forEach(row => {
+      const st = String(row.Status || "").trim();
+      let badgeClass = "bg-secondary text-white";
+      if (st.toLowerCase() === "hadir") { hadir++; badgeClass = "badge-hadir"; }
+      else if (st.toLowerCase() === "sakit") { sakit++; badgeClass = "badge-sakit"; }
+      else if (st.toLowerCase() === "izin") { izin++; badgeClass = "badge-izin"; }
+      else if (st.toLowerCase() === "alpa") { alpa++; badgeClass = "badge-alpa"; }
+
+      tbody.innerHTML += `
+        <tr>
+          <td>${row.Tanggal || "-"}</td>
+          <td class="text-muted">${row.NIS || "-"}</td>
+          <td class="fw-semibold">${row.Nama || "-"}</td>
+          <td><span class="badge bg-light text-dark border">${row.Kelas || "-"}</span></td>
+          <td><span class="badge px-3 py-2 rounded-pill ${badgeClass}">${st || "-"}</span></td>
+        </tr>
+      `;
+    });
+
+    document.getElementById("countHadir").textContent = hadir;
+    document.getElementById("countSakit").textContent = sakit;
+    document.getElementById("countIzin").textContent = izin;
+    document.getElementById("countAlpa").textContent = alpa;
+  }
+
+  // Fitur Download CSV/Excel
+  document.getElementById("btnExport").addEventListener("click", () => {
+    if (filteredData.length === 0) return alert("Tidak ada data untuk diunduh.");
+    let csv = "Tanggal,NIS,Nama,Kelas,Status\n";
+    filteredData.forEach(r => {
+      csv += `"${r.Tanggal || ''}","${r.NIS || ''}","${r.Nama || ''}","${r.Kelas || ''}","${r.Status || ''}"\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Rekap_Presensi.csv";
+    a.click();
+  });
+
+  document.getElementById("filterKelas").addEventListener("change", renderData);
+  document.getElementById("filterTanggal").addEventListener("change", renderData);
+  document.getElementById("filterCari").addEventListener("input", renderData);
+  document.getElementById("btnReset").addEventListener("click", () => {
+    document.getElementById("filterKelas").value = "ALL";
+    document.getElementById("filterTanggal").value = "";
+    document.getElementById("filterCari").value = "";
+    renderData();
+  });
+
+  loadData();
+</script>
+</body>
+</html>
