@@ -13,9 +13,8 @@
     .stat-card:hover { transform: translateY(-3px); }
     .main-box { background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); padding: 1.5rem; margin-top: -2.5rem; }
     .badge-hadir { background-color: #e6f9f0; color: #05cd99; font-weight: 600; }
-    .badge-sakit { background-color: #fff8e6; color: #ffb547; font-weight: 600; }
-    .badge-izin { background-color: #eef2ff; color: #4318ff; font-weight: 600; }
-    .badge-alpa { background-color: #ffecec; color: #ee5d50; font-weight: 600; }
+    .badge-terlambat { background-color: #fff8e6; color: #ffb547; font-weight: 600; }
+    .badge-lain { background-color: #eef2ff; color: #4318ff; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -27,7 +26,6 @@
 
 <div class="container pb-5">
   <div class="main-box mb-4">
-    <!-- Filter Bar -->
     <div class="row g-2 align-items-end">
       <div class="col-md-3">
         <label class="form-label small fw-bold">Pilih Kelas</label>
@@ -40,8 +38,8 @@
         <input type="date" id="filterTanggal" class="form-control rounded-3">
       </div>
       <div class="col-md-3">
-        <label class="form-label small fw-bold">Cari Nama / NIS</label>
-        <input type="text" id="filterCari" class="form-control rounded-3" placeholder="Ketik nama siswa...">
+        <label class="form-label small fw-bold">Cari Nama / NISN</label>
+        <input type="text" id="filterCari" class="form-control rounded-3" placeholder="Ketik nama atau NISN...">
       </div>
       <div class="col-md-3 d-flex gap-2">
         <button id="btnReset" class="btn btn-light border w-50 rounded-3 fw-semibold">Reset</button>
@@ -52,28 +50,22 @@
 
   <!-- Kartu Ringkasan -->
   <div class="row g-3 mb-4 text-center">
-    <div class="col-6 col-md-3">
+    <div class="col-4">
       <div class="card stat-card p-3">
-        <span class="text-muted small fw-semibold">HADIR</span>
+        <span class="text-muted small fw-semibold">TOTAL SCAN</span>
+        <h2 class="fw-bold text-primary mb-0 mt-1" id="countTotal">0</h2>
+      </div>
+    </div>
+    <div class="col-4">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">HADIR TEPAT WAKTU</span>
         <h2 class="fw-bold text-success mb-0 mt-1" id="countHadir">0</h2>
       </div>
     </div>
-    <div class="col-6 col-md-3">
+    <div class="col-4">
       <div class="card stat-card p-3">
-        <span class="text-muted small fw-semibold">SAKIT</span>
-        <h2 class="fw-bold text-warning mb-0 mt-1" id="countSakit">0</h2>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card stat-card p-3">
-        <span class="text-muted small fw-semibold">IZIN</span>
-        <h2 class="fw-bold text-primary mb-0 mt-1" id="countIzin">0</h2>
-      </div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="card stat-card p-3">
-        <span class="text-muted small fw-semibold">ALPA</span>
-        <h2 class="fw-bold text-danger mb-0 mt-1" id="countAlpa">0</h2>
+        <span class="text-muted small fw-semibold">TERLAMBAT</span>
+        <h2 class="fw-bold text-warning mb-0 mt-1" id="countTerlambat">0</h2>
       </div>
     </div>
   </div>
@@ -85,14 +77,15 @@
         <thead class="table-light">
           <tr>
             <th>Tanggal</th>
-            <th>NIS</th>
+            <th>Waktu</th>
+            <th>NISN</th>
             <th>Nama Siswa</th>
             <th>Kelas</th>
             <th>Status</th>
           </tr>
         </thead>
         <tbody id="tabelBody">
-          <tr><td colspan="5" class="text-center py-4 text-muted">Sedang mengambil data dari Google Sheets...</td></tr>
+          <tr><td colspan="6" class="text-center py-4 text-muted">Sedang mengambil data dari Google Sheets...</td></tr>
         </tbody>
       </table>
     </div>
@@ -100,7 +93,6 @@
 </div>
 
 <script>
-  // TEMPEL LINK DARI APPS SCRIPT DI ANTARA TANDA KUTIP DI BAWAH INI:
   const API_URL = "https://script.google.com/macros/s/AKfycbwDs7MnfpUmffNM6ERBnewIj85GBmyKxy6U15hcNsOXPcH1AyxctujMiQZBe862QDrqVg/exec";
 
   let rawData = [];
@@ -108,18 +100,23 @@
 
   async function loadData() {
     try {
-      const response = await fetch(API_URL);
+      const response = await fetch(API_URL + "?t=" + new Date().getTime());
       rawData = await response.json();
       populateKelas();
       renderData();
     } catch (e) {
       document.getElementById("tabelBody").innerHTML = 
-        `<tr><td colspan="5" class="text-center py-4 text-danger">Gagal memuat data. Pastikan link Apps Script benar & akses diset ke 'Anyone'.</td></tr>`;
+        `<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data. Periksa URL API Apps Script Anda.</td></tr>`;
     }
   }
 
+  function getVal(row, keyName) {
+    const foundKey = Object.keys(row).find(k => k.toLowerCase().trim() === keyName.toLowerCase());
+    return foundKey ? row[foundKey] : "";
+  }
+
   function populateKelas() {
-    const kelasList = [...new Set(rawData.map(item => item.Kelas))].filter(Boolean).sort();
+    const kelasList = [...new Set(rawData.map(item => getVal(item, "kelas")))].filter(Boolean).sort();
     const select = document.getElementById("filterKelas");
     kelasList.forEach(k => {
       const opt = document.createElement("option");
@@ -135,53 +132,54 @@
     const cari = document.getElementById("filterCari").value.toLowerCase();
 
     filteredData = rawData.filter(item => {
-      const matchKelas = kelas === "ALL" || String(item.Kelas) === kelas;
-      const matchTanggal = !tanggal || String(item.Tanggal) === tanggal;
-      const matchCari = !cari || 
-        String(item.Nama || "").toLowerCase().includes(cari) || 
-        String(item.NIS || "").toLowerCase().includes(cari);
+      const kVal = String(getVal(item, "kelas"));
+      const tVal = String(getVal(item, "tanggal"));
+      const nVal = String(getVal(item, "nama")).toLowerCase();
+      const nisnVal = String(getVal(item, "nisn") || getVal(item, "nis")).toLowerCase();
+
+      const matchKelas = kelas === "ALL" || kVal === kelas;
+      const matchTanggal = !tanggal || tVal === tanggal;
+      const matchCari = !cari || nVal.includes(cari) || nisnVal.includes(cari);
       return matchKelas && matchTanggal && matchCari;
     });
 
-    let hadir = 0, sakit = 0, izin = 0, alpa = 0;
+    let hadir = 0, terlambat = 0;
     const tbody = document.getElementById("tabelBody");
     tbody.innerHTML = "";
 
     if (filteredData.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada data presensi yang cocok.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Belum ada data presensi yang sesuai.</td></tr>`;
     }
 
-    filteredData.forEach(row => {
-      const st = String(row.Status || "").trim();
-      let badgeClass = "bg-secondary text-white";
+    // Urutkan data terbaru di paling atas
+    [...filteredData].reverse().forEach(row => {
+      const st = String(getVal(row, "status") || getVal(row, "keterangan")).trim();
+      let badgeClass = "badge-lain";
       if (st.toLowerCase() === "hadir") { hadir++; badgeClass = "badge-hadir"; }
-      else if (st.toLowerCase() === "sakit") { sakit++; badgeClass = "badge-sakit"; }
-      else if (st.toLowerCase() === "izin") { izin++; badgeClass = "badge-izin"; }
-      else if (st.toLowerCase() === "alpa") { alpa++; badgeClass = "badge-alpa"; }
+      else if (st.toLowerCase() === "terlambat") { terlambat++; badgeClass = "badge-terlambat"; }
 
       tbody.innerHTML += `
         <tr>
-          <td>${row.Tanggal || "-"}</td>
-          <td class="text-muted">${row.NIS || "-"}</td>
-          <td class="fw-semibold">${row.Nama || "-"}</td>
-          <td><span class="badge bg-light text-dark border">${row.Kelas || "-"}</span></td>
+          <td>${getVal(row, "tanggal") || "-"}</td>
+          <td class="text-muted">${getVal(row, "waktu") || "-"}</td>
+          <td class="text-muted">${getVal(row, "nisn") || getVal(row, "nis") || "-"}</td>
+          <td class="fw-semibold">${getVal(row, "nama") || "-"}</td>
+          <td><span class="badge bg-light text-dark border">${getVal(row, "kelas") || "-"}</span></td>
           <td><span class="badge px-3 py-2 rounded-pill ${badgeClass}">${st || "-"}</span></td>
         </tr>
       `;
     });
 
+    document.getElementById("countTotal").textContent = filteredData.length;
     document.getElementById("countHadir").textContent = hadir;
-    document.getElementById("countSakit").textContent = sakit;
-    document.getElementById("countIzin").textContent = izin;
-    document.getElementById("countAlpa").textContent = alpa;
+    document.getElementById("countTerlambat").textContent = terlambat;
   }
 
-  // Fitur Download CSV/Excel
   document.getElementById("btnExport").addEventListener("click", () => {
     if (filteredData.length === 0) return alert("Tidak ada data untuk diunduh.");
-    let csv = "Tanggal,NIS,Nama,Kelas,Status\n";
+    let csv = "Tanggal,Waktu,NISN,Nama,Kelas,Status\n";
     filteredData.forEach(r => {
-      csv += `"${r.Tanggal || ''}","${r.NIS || ''}","${r.Nama || ''}","${r.Kelas || ''}","${r.Status || ''}"\n`;
+      csv += `"${getVal(r, "tanggal")}","${getVal(r, "waktu")}","${getVal(r, "nisn") || getVal(r, "nis")}","${getVal(r, "nama")}","${getVal(r, "kelas")}","${getVal(r, "status")}"\n`;
     });
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
