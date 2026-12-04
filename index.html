@@ -3,114 +3,204 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Scanner Presensi Siswa</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+  <title>Portal Rekap Presensi Digital</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body { background: #eef2f6; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-    .container { background: #ffffff; width: 100%; max-width: 480px; padding: 25px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; }
-    h2 { margin: 0 0 5px 0; color: #1e293b; font-size: 22px; }
-    p.subtitle { margin: 0 0 20px 0; color: #64748b; font-size: 14px; }
-    #reader { width: 100%; min-height: 250px; border-radius: 12px; overflow: hidden; border: 2px solid #e2e8f0; background: #f8fafc; }
-    
-    #status-box { margin-top: 20px; padding: 16px; border-radius: 10px; font-size: 15px; display: none; line-height: 1.5; }
-    .loading { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
-    .sukses { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
-    .gagal { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
-    
-    .nama-siswa { font-size: 18px; font-weight: bold; display: block; margin-bottom: 4px; }
-    .footer { margin-top: 20px; font-size: 12px; color: #94a3b8; }
+    body { font-family: 'Inter', sans-serif; background-color: #f4f7fe; color: #2b3674; }
+    .header-banner { background: linear-gradient(135deg, #4318FF 0%, #868CFF 100%); color: white; border-radius: 0 0 24px 24px; padding: 2rem 1rem 4rem 1rem; }
+    .stat-card { border: none; border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); transition: transform 0.2s; }
+    .stat-card:hover { transform: translateY(-3px); }
+    .main-box { background: white; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); padding: 1.5rem; margin-top: -2.5rem; }
+    .badge-hadir { background-color: #e6f9f0; color: #05cd99; font-weight: 600; }
+    .badge-terlambat { background-color: #fff8e6; color: #ffb547; font-weight: 600; }
+    .badge-lain { background-color: #eef2ff; color: #4318ff; font-weight: 600; }
   </style>
 </head>
 <body>
 
-<div class="container">
-  <h2>Presensi QR Code</h2>
-  <p class="subtitle">Arahkan QR Code kartu pelajar ke kotak kamera</p>
-  
-  <div id="reader"></div>
-  <div id="status-box"></div>
+<div class="header-banner text-center">
+  <h2 class="fw-bold mb-1">Dashboard Rekap Presensi</h2>
+  <p class="opacity-75 mb-0">Laporan Kehadiran Siswa Real-Time</p>
+</div>
 
-  <div class="footer">Sistem Presensi Digital Sekolah</div>
+<div class="container pb-5">
+  <div class="main-box mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">Pilih Kelas</label>
+        <select id="filterKelas" class="form-select rounded-3">
+          <option value="ALL">Semua Kelas</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">Tanggal</label>
+        <input type="date" id="filterTanggal" class="form-control rounded-3">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-bold">Cari Nama / NISN</label>
+        <input type="text" id="filterCari" class="form-control rounded-3" placeholder="Ketik nama atau NISN...">
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button id="btnReset" class="btn btn-light border w-50 rounded-3 fw-semibold">Reset</button>
+        <button id="btnExport" class="btn btn-success w-50 rounded-3 fw-semibold">Excel/CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kartu Ringkasan sesuai status di kode Anda -->
+  <div class="row g-3 mb-4 text-center">
+    <div class="col-4">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">TOTAL SCAN</span>
+        <h2 class="fw-bold text-primary mb-0 mt-1" id="countTotal">0</h2>
+      </div>
+    </div>
+    <div class="col-4">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">HADIR TEPAT WAKTU</span>
+        <h2 class="fw-bold text-success mb-0 mt-1" id="countHadir">0</h2>
+      </div>
+    </div>
+    <div class="col-4">
+      <div class="card stat-card p-3">
+        <span class="text-muted small fw-semibold">TERLAMBAT</span>
+        <h2 class="fw-bold text-warning mb-0 mt-1" id="countTerlambat">0</h2>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabel Rekap -->
+  <div class="card stat-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Tanggal</th>
+            <th>Waktu</th>
+            <th>NISN</th>
+            <th>Nama Siswa</th>
+            <th>Kelas</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tabelBody">
+          <tr><td colspan="6" class="text-center py-4 text-muted">Sedang mengambil data dari Google Sheets...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
 
 <script>
-  // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT ANDA
-  const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbxTLiaFyNrM9j5lIaG-dDF_oySio8nNnfY4Lhj0B9CKerDSebimTa1o5jjZx9DQVB4n5w/exec";
+  // TEMPEL LINK /exec APPS SCRIPT ANDA DI SINI:
+  const API_URL = "TEMPEL_LINK_EXEC_ANDA_DISINI";
 
-  let sedangMemproses = false;
+  let rawData = [];
+  let filteredData = [];
 
-  function putarSuara(berhasil = true) {
+  async function loadData() {
     try {
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const oscillator = audioCtx.createOscillator();
-      oscillator.type = "sine";
-      oscillator.frequency.setValueAtTime(berhasil ? 880 : 300, audioCtx.currentTime);
-      oscillator.connect(audioCtx.destination);
-      oscillator.start();
-      oscillator.stop(audioCtx.currentTime + 0.15);
-    } catch (e) {}
+      const response = await fetch(API_URL);
+      rawData = await response.json();
+      populateKelas();
+      renderData();
+    } catch (e) {
+      document.getElementById("tabelBody").innerHTML = 
+        `<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data. Periksa URL API Apps Script Anda.</td></tr>`;
+    }
   }
 
-  function saatScanBerhasil(kodeTerbaca) {
-    if (sedangMemproses) return;
-    sedangMemproses = true;
-    putarSuara(true);
+  // Ambil nilai kolom secara fleksibel (tidak peduli huruf besar/kecil header di sheet)
+  function getVal(row, keyName) {
+    const foundKey = Object.keys(row).find(k => k.toLowerCase().trim() === keyName.toLowerCase());
+    return foundKey ? row[foundKey] : "";
+  }
 
-    const kotakStatus = document.getElementById("status-box");
-    kotakStatus.style.display = "block";
-    kotakStatus.className = "loading";
-    kotakStatus.innerHTML = `⏳ Membaca NISN: <b>${kodeTerbaca}</b>...<br>Menyimpan data ke server...`;
-
-    const dataKirim = new FormData();
-    dataKirim.append("nisn", kodeTerbaca);
-
-    fetch(URL_SCRIPT, {
-      method: "POST",
-      body: dataKirim
-    })
-    .then(response => response.json())
-    .then(hasil => {
-      if (hasil.status === "success") {
-        kotakStatus.className = "sukses";
-        kotakStatus.innerHTML = `
-          <span class="nama-siswa">✅ ${hasil.nama}</span>
-          Kelas: <b>${hasil.kelas}</b> | Pukul: <b>${hasil.waktu}</b><br>
-          Status: <b>${hasil.keterangan}</b>
-        `;
-      } else {
-        putarSuara(false);
-        kotakStatus.className = "gagal";
-        kotakStatus.innerHTML = `❌ <b>Gagal!</b><br>${hasil.message}`;
-      }
-    })
-    .catch(() => {
-      putarSuara(false);
-      kotakStatus.className = "gagal";
-      kotakStatus.innerHTML = `⚠️ <b>Koneksi Bermasalah</b><br>Pastikan internet aktif dan URL Script sudah benar.`;
-    })
-    .finally(() => {
-      setTimeout(() => { sedangMemproses = false; }, 3000);
+  function populateKelas() {
+    const kelasList = [...new Set(rawData.map(item => getVal(item, "kelas")))].filter(Boolean).sort();
+    const select = document.getElementById("filterKelas");
+    kelasList.forEach(k => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = k;
+      select.appendChild(opt);
     });
   }
 
-  window.onload = function() {
-    const kotakStatus = document.getElementById("status-box");
-    if (typeof Html5QrcodeScanner === "undefined") {
-      kotakStatus.style.display = "block";
-      kotakStatus.className = "gagal";
-      kotakStatus.innerHTML = "⚠️ Library kamera gagal dimuat. Periksa koneksi internet Anda.";
-      return;
+  function renderData() {
+    const kelas = document.getElementById("filterKelas").value;
+    const tanggal = document.getElementById("filterTanggal").value;
+    const cari = document.getElementById("filterCari").value.toLowerCase();
+
+    filteredData = rawData.filter(item => {
+      const kVal = String(getVal(item, "kelas"));
+      const tVal = String(getVal(item, "tanggal"));
+      const nVal = String(getVal(item, "nama")).toLowerCase();
+      const nisnVal = String(getVal(item, "nisn") || getVal(item, "nis")).toLowerCase();
+
+      const matchKelas = kelas === "ALL" || kVal === kelas;
+      const matchTanggal = !tanggal || tVal === tanggal;
+      const matchCari = !cari || nVal.includes(cari) || nisnVal.includes(cari);
+      return matchKelas && matchTanggal && matchCari;
+    });
+
+    let hadir = 0, terlambat = 0;
+    const tbody = document.getElementById("tabelBody");
+    tbody.innerHTML = "";
+
+    if (filteredData.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Belum ada data presensi yang sesuai.</td></tr>`;
     }
 
-    const pemindai = new Html5QrcodeScanner(
-      "reader", 
-      { fps: 10, qrbox: { width: 250, height: 250 }, rememberLastUsedCamera: true },
-      false
-    );
-    pemindai.render(saatScanBerhasil);
-  };
-</script>
+    filteredData.forEach(row => {
+      const st = String(getVal(row, "status") || getVal(row, "keterangan")).trim();
+      let badgeClass = "badge-lain";
+      if (st.toLowerCase() === "hadir") { hadir++; badgeClass = "badge-hadir"; }
+      else if (st.toLowerCase() === "terlambat") { terlambat++; badgeClass = "badge-terlambat"; }
 
+      tbody.innerHTML += `
+        <tr>
+          <td>${getVal(row, "tanggal") || "-"}</td>
+          <td class="text-muted">${getVal(row, "waktu") || "-"}</td>
+          <td class="text-muted">${getVal(row, "nisn") || getVal(row, "nis") || "-"}</td>
+          <td class="fw-semibold">${getVal(row, "nama") || "-"}</td>
+          <td><span class="badge bg-light text-dark border">${getVal(row, "kelas") || "-"}</span></td>
+          <td><span class="badge px-3 py-2 rounded-pill ${badgeClass}">${st || "-"}</span></td>
+        </tr>
+      `;
+    });
+
+    document.getElementById("countTotal").textContent = filteredData.length;
+    document.getElementById("countHadir").textContent = hadir;
+    document.getElementById("countTerlambat").textContent = terlambat;
+  }
+
+  document.getElementById("btnExport").addEventListener("click", () => {
+    if (filteredData.length === 0) return alert("Tidak ada data untuk diunduh.");
+    let csv = "Tanggal,Waktu,NISN,Nama,Kelas,Status\n";
+    filteredData.forEach(r => {
+      csv += `"${getVal(r, "tanggal")}","${getVal(r, "waktu")}","${getVal(r, "nisn") || getVal(r, "nis")}","${getVal(r, "nama")}","${getVal(r, "kelas")}","${getVal(r, "status")}"\n`;
+    });
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Rekap_Presensi.csv";
+    a.click();
+  });
+
+  document.getElementById("filterKelas").addEventListener("change", renderData);
+  document.getElementById("filterTanggal").addEventListener("change", renderData);
+  document.getElementById("filterCari").addEventListener("input", renderData);
+  document.getElementById("btnReset").addEventListener("click", () => {
+    document.getElementById("filterKelas").value = "ALL";
+    document.getElementById("filterTanggal").value = "";
+    document.getElementById("filterCari").value = "";
+    renderData();
+  });
+
+  loadData();
+</script>
 </body>
 </html>
