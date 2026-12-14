@@ -15,6 +15,8 @@
     .badge-hadir { background-color: #e6f9f0; color: #05cd99; font-weight: 600; }
     .badge-terlambat { background-color: #fff8e6; color: #ffb547; font-weight: 600; }
     .badge-lain { background-color: #eef2ff; color: #4318ff; font-weight: 600; }
+    .btn-wa { background-color: #25D366; color: white; border: none; font-weight: 600; font-size: 0.8rem; }
+    .btn-wa:hover { background-color: #1ebe57; color: white; }
   </style>
 </head>
 <body>
@@ -24,7 +26,7 @@
   <p class="opacity-75 mb-0">Laporan Kehadiran Siswa Real-Time</p>
 </div>
 
-<div class="container pb-5">
+<div class="container pb-4">
   <div class="main-box mb-4">
     <div class="row g-2 align-items-end">
       <div class="col-md-3">
@@ -38,8 +40,8 @@
         <input type="date" id="filterTanggal" class="form-control rounded-3">
       </div>
       <div class="col-md-3">
-        <label class="form-label small fw-bold">Cari Nama / NISN</label>
-        <input type="text" id="filterCari" class="form-control rounded-3" placeholder="Ketik nama atau NISN...">
+        <label class="form-label small fw-bold">Cari Nama / NIS</label>
+        <input type="text" id="filterCari" class="form-control rounded-3" placeholder="Ketik nama atau NIS...">
       </div>
       <div class="col-md-3 d-flex gap-2">
         <button id="btnReset" class="btn btn-light border w-50 rounded-3 fw-semibold">Reset</button>
@@ -78,22 +80,30 @@
           <tr>
             <th>Tanggal</th>
             <th>Jam</th>
-            <th>NISN</th>
+            <th>NIS</th>
             <th>Nama Siswa</th>
             <th>Kelas</th>
             <th>Status</th>
+            <th class="text-center">Notifikasi</th>
           </tr>
         </thead>
         <tbody id="tabelBody">
-          <tr><td colspan="6" class="text-center py-4 text-muted">Sedang mengambil data dari Google Sheets...</td></tr>
+          <tr><td colspan="7" class="text-center py-4 text-muted">Sedang mengambil data dari Google Sheets...</td></tr>
         </tbody>
       </table>
     </div>
   </div>
+
+  <!-- Footer Nama Sekolah & Pembuat -->
+  <footer class="text-center mt-5 pt-3 pb-3 text-muted small">
+    <hr class="w-50 mx-auto mb-3 opacity-25">
+    <p class="fw-bold text-dark mb-1">SMP NEGERI 6 KROYA</p>
+    <p class="mb-0">Sistem Presensi Digital © 2026 • Dikembangkan oleh <strong>Vian Andi Permana, S.M.</strong></p>
+  </footer>
 </div>
 
 <script>
-  const API_URL = "https://script.google.com/macros/s/AKfycbxSS3HGnrBnWHW2uxJsykX8pGraUReqoK5L_kV9AFbhWLLVM4GlA_z2iQIOizz9FHbYyA/exec";
+  const API_URL = "https://script.google.com/macros/s/AKfycbwDs7MnfpUmffNM6ERBnewIj85GBmyKxy6U15hcNsOXPcH1AyxctujMiQZBe862QDrqVg/exec";
 
   let rawData = [];
   let filteredData = [];
@@ -106,17 +116,30 @@
       renderData();
     } catch (e) {
       document.getElementById("tabelBody").innerHTML = 
-        `<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data. Periksa URL API Apps Script Anda.</td></tr>`;
+        `<tr><td colspan="7" class="text-center py-4 text-danger">Gagal memuat data. Periksa URL API Apps Script Anda.</td></tr>`;
     }
   }
 
-  function getVal(row, keyName) {
-    const foundKey = Object.keys(row).find(k => k.toLowerCase().trim() === keyName.toLowerCase());
-    return foundKey ? row[foundKey] : "";
+  function getVal(row, keyName, fallbackIndex) {
+    const keys = Object.keys(row);
+    const foundKey = keys.find(k => k.toLowerCase().trim() === keyName.toLowerCase());
+    if (foundKey && row[foundKey] !== "") return row[foundKey];
+    if (fallbackIndex !== undefined && keys[fallbackIndex]) return row[keys[fallbackIndex]];
+    return "";
+  }
+
+  function getJam(row) {
+    return getVal(row, "jam") || getVal(row, "waktu") || getVal(row, "pukul") || getVal(row, "", 1) || "-";
+  }
+
+  function formatNoWA(nomor) {
+    let clean = String(nomor || "").replace(/[^0-9]/g, "");
+    if (clean.startsWith("0")) clean = "62" + clean.slice(1);
+    return clean;
   }
 
   function populateKelas() {
-    const kelasList = [...new Set(rawData.map(item => getVal(item, "kelas")))].filter(Boolean).sort();
+    const kelasList = [...new Set(rawData.map(item => getVal(item, "kelas", 4)))].filter(Boolean).sort();
     const select = document.getElementById("filterKelas");
     kelasList.forEach(k => {
       const opt = document.createElement("option");
@@ -132,14 +155,14 @@
     const cari = document.getElementById("filterCari").value.toLowerCase();
 
     filteredData = rawData.filter(item => {
-      const kVal = String(getVal(item, "kelas"));
-      const tVal = String(getVal(item, "tanggal"));
-      const nVal = String(getVal(item, "nama")).toLowerCase();
-      const nisnVal = String(getVal(item, "nisn") || getVal(item, "nis")).toLowerCase();
+      const kVal = String(getVal(item, "kelas", 4));
+      const tVal = String(getVal(item, "tanggal", 0));
+      const nVal = String(getVal(item, "nama", 3)).toLowerCase();
+      const nisVal = String(getVal(item, "nis") || getVal(item, "nisn", 2)).toLowerCase();
 
       const matchKelas = kelas === "ALL" || kVal === kelas;
       const matchTanggal = !tanggal || tVal === tanggal;
-      const matchCari = !cari || nVal.includes(cari) || nisnVal.includes(cari);
+      const matchCari = !cari || nVal.includes(cari) || nisVal.includes(cari);
       return matchKelas && matchTanggal && matchCari;
     });
 
@@ -148,24 +171,40 @@
     tbody.innerHTML = "";
 
     if (filteredData.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">Belum ada data presensi yang sesuai.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">Belum ada data presensi yang sesuai.</td></tr>`;
     }
 
-    // Urutkan data terbaru di paling atas
     [...filteredData].reverse().forEach(row => {
-      const st = String(getVal(row, "status") || getVal(row, "keterangan")).trim();
+      const tgl = getVal(row, "tanggal", 0) || "-";
+      const jam = getJam(row);
+      const nis = getVal(row, "nis") || getVal(row, "nisn", 2) || "-";
+      const nama = getVal(row, "nama", 3) || "-";
+      const kls = getVal(row, "kelas", 4) || "-";
+      const st = String(getVal(row, "status") || getVal(row, "keterangan", 5)).trim();
+      const rawWa = getVal(row, "nowa", 6);
+      const cleanWa = formatNoWA(rawWa);
+
       let badgeClass = "badge-lain";
       if (st.toLowerCase() === "hadir") { hadir++; badgeClass = "badge-hadir"; }
       else if (st.toLowerCase() === "terlambat") { terlambat++; badgeClass = "badge-terlambat"; }
 
+      // Buat link WhatsApp otomatis jika nomor tersedia
+      let tombolWA = `<span class="text-muted small">-</span>`;
+      if (cleanWa.length >= 10) {
+        const pesan = `Assalamu'alaikum Bapak/Ibu,%0A%0AInformasi Presensi Sekolah:%0ANama: *${nama}*%0AKelas: *${kls}*%0ATanggal: *${tgl}*%0AJam Masuk: *${jam} WIB*%0AStatus: *${st}*%0A%0ATerima kasih.`;
+        const waLink = `https://wa.me/${cleanWa}?text=${pesan}`;
+        tombolWA = `<a href="${waLink}" target="_blank" class="btn btn-wa btn-sm rounded-pill px-3">Kirim WA</a>`;
+      }
+
       tbody.innerHTML += `
         <tr>
-          <td>${getVal(row, "tanggal") || "-"}</td>
-          <td class="text-muted">${getVal(row, "jam") || getVal(row, "waktu") || "-"}</td>
-          <td class="text-muted">${getVal(row, "nisn") || getVal(row, "nis") || "-"}</td>
-          <td class="fw-semibold">${getVal(row, "nama") || "-"}</td>
-          <td><span class="badge bg-light text-dark border">${getVal(row, "kelas") || "-"}</span></td>
+          <td>${tgl}</td>
+          <td class="text-muted">${jam}</td>
+          <td class="text-muted">${nis}</td>
+          <td class="fw-semibold">${nama}</td>
+          <td><span class="badge bg-light text-dark border">${kls}</span></td>
           <td><span class="badge px-3 py-2 rounded-pill ${badgeClass}">${st || "-"}</span></td>
+          <td class="text-center">${tombolWA}</td>
         </tr>
       `;
     });
@@ -177,10 +216,10 @@
 
   document.getElementById("btnExport").addEventListener("click", () => {
     if (filteredData.length === 0) return alert("Tidak ada data untuk diunduh.");
-    let csv = "Tanggal,Jam,NISN,Nama,Kelas,Status\n";
-filteredData.forEach(r => {
-  csv += `"${getVal(r, "tanggal")}","${getVal(r, "jam") || getVal(r, "waktu")}","${getVal(r, "nisn") || getVal(r, "nis")}","${getVal(r, "nama")}","${getVal(r, "kelas")}","${getVal(r, "status")}"\n`;
-});
+    let csv = "Tanggal,Jam,NIS,Nama,Kelas,Status\n";
+    filteredData.forEach(r => {
+      csv += `"${getVal(r, "tanggal", 0)}","${getJam(r)}","${getVal(r, "nis") || getVal(r, "nisn", 2)}","${getVal(r, "nama", 3)}","${getVal(r, "kelas", 4)}","${getVal(r, "status") || getVal(r, "keterangan", 5)}"\n`;
+    });
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -201,11 +240,5 @@ filteredData.forEach(r => {
 
   loadData();
 </script>
-  <!-- Footer Nama Sekolah & Pembuat -->
-  <footer class="text-center mt-5 pt-3 pb-4 text-muted small">
-    <hr class="w-50 mx-auto mb-3 opacity-25">
-    <p class="fw-bold text-dark mb-1">SMP NEGERI 6 KROYA</p>
-    <p class="mb-0">Sistem Presensi Digital © 2026 • Dikembangkan oleh <strong>Vian Andi Permana, S.M.</strong></p>
-  </footer>
 </body>
 </html>
